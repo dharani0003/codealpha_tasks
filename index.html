@@ -3,156 +3,223 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Image Gallery</title>
+  <title>Music Player</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: Arial, sans-serif; background: #111; color: #fff; }
-    header { text-align: center; padding: 30px 15px; }
-    header h1 { font-size: 2rem; }
+    body {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e); font-family: Arial, sans-serif; color: #fff;
+    }
+    .player {
+      width: 340px; background: rgba(255,255,255,0.08); backdrop-filter: blur(12px);
+      border-radius: 20px; padding: 25px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+    .cover {
+      width: 180px; height: 180px; margin: 0 auto 20px; border-radius: 15px;
+      background: linear-gradient(135deg, #f7971e, #ffd200); display: flex;
+      align-items: center; justify-content: center; font-size: 4rem;
+      transition: transform 0.5s;
+    }
+    .cover.spinning { animation: spin 8s linear infinite; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
-    .filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 25px; padding: 0 15px; }
-    .filters button {
-      padding: 8px 16px; border: none; border-radius: 20px; cursor: pointer;
-      background: #333; color: #fff; transition: background 0.3s;
-    }
-    .filters button:hover, .filters button.active { background: #e94560; }
+    .title { font-size: 1.3rem; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .artist { color: #bbb; margin-top: 5px; margin-bottom: 15px; }
 
-    .gallery {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-      gap: 15px; padding: 15px;
-    }
-    .gallery img {
-      width: 100%; height: 220px; object-fit: cover; border-radius: 10px; cursor: pointer;
-      transition: transform 0.4s ease, filter 0.4s ease, box-shadow 0.4s ease;
-    }
-    .gallery img:hover { transform: scale(1.05); filter: brightness(1.15); box-shadow: 0 8px 20px rgba(0,0,0,0.6); }
-    .gallery img.hidden { display: none; }
+    .progress-wrap { margin-bottom: 8px; }
+    input[type=range] { width: 100%; cursor: pointer; accent-color: #f7971e; }
+    .times { display: flex; justify-content: space-between; font-size: 0.8rem; color: #bbb; }
 
-    /* Lightbox */
-    .lightbox {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.9);
-      display: none; align-items: center; justify-content: center; z-index: 1000;
+    .controls { display: flex; justify-content: center; align-items: center; gap: 18px; margin: 15px 0; }
+    .controls button {
+      background: none; border: none; color: #fff; font-size: 1.5rem; cursor: pointer;
+      transition: transform 0.2s, color 0.2s;
     }
-    .lightbox.open { display: flex; }
-    .lightbox img { max-width: 90%; max-height: 80vh; border-radius: 8px; animation: zoomIn 0.3s ease; }
-    .lightbox .btn {
-      position: absolute; background: rgba(255,255,255,0.15); color: #fff; border: none;
-      font-size: 2rem; padding: 8px 16px; cursor: pointer; border-radius: 6px;
-    }
-    .lightbox .btn:hover { background: #e94560; }
-    .prev { left: 20px; top: 50%; transform: translateY(-50%); }
-    .next { right: 20px; top: 50%; transform: translateY(-50%); }
-    .close { top: 20px; right: 20px; }
-    .counter { position: absolute; bottom: 20px; font-size: 1rem; }
+    .controls button:hover { color: #f7971e; transform: scale(1.15); }
+    .controls .play { background: #f7971e; width: 60px; height: 60px; border-radius: 50%; font-size: 1.6rem; }
+    .controls .play:hover { color: #fff; }
 
-    @keyframes zoomIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    .volume { display: flex; align-items: center; gap: 10px; margin-bottom: 15px; }
+    .volume span { font-size: 1.2rem; }
 
-    @media (max-width: 600px) {
-      .gallery img { height: 180px; }
-      .lightbox .btn { font-size: 1.5rem; padding: 6px 12px; }
+    .playlist { list-style: none; max-height: 160px; overflow-y: auto; text-align: left; }
+    .playlist li {
+      padding: 10px; border-radius: 8px; cursor: pointer; transition: background 0.2s;
     }
+    .playlist li:hover { background: rgba(255,255,255,0.1); }
+    .playlist li.active { background: rgba(247,151,30,0.3); }
+    .playlist li small { color: #bbb; display: block; }
   </style>
 </head>
 <body>
-  <header><h1>📷 My Image Gallery</h1></header>
+  <div class="player">
+    <div class="cover" id="cover">🎵</div>
+    <div class="title" id="title">Song title</div>
+    <div class="artist" id="artist">Artist</div>
 
-  <div class="filters">
-    <button class="active" data-filter="all">All</button>
-    <button data-filter="nature">Nature</button>
-    <button data-filter="city">City</button>
-    <button data-filter="animals">Animals</button>
+    <div class="progress-wrap">
+      <input type="range" id="progress" value="0" min="0" max="100" step="0.1">
+      <div class="times">
+        <span id="currentTime">0:00</span>
+        <span id="duration">0:00</span>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button id="prevBtn" title="Previous">⏮</button>
+      <button id="playBtn" class="play" title="Play / Pause">▶</button>
+      <button id="nextBtn" title="Next">⏭</button>
+    </div>
+
+    <div class="volume">
+      <span id="muteBtn">🔊</span>
+      <input type="range" id="volume" min="0" max="1" step="0.01" value="0.8">
+    </div>
+
+    <ul class="playlist" id="playlist"></ul>
   </div>
 
-  <div class="gallery" id="gallery">
-    <img src="https://picsum.photos/seed/forest/800/600" data-category="nature" alt="Forest">
-    <img src="https://picsum.photos/seed/mountain/800/600" data-category="nature" alt="Mountain">
-    <img src="https://picsum.photos/seed/lake/800/600" data-category="nature" alt="Lake">
-    <img src="https://picsum.photos/seed/city1/800/600" data-category="city" alt="City night">
-    <img src="https://picsum.photos/seed/city2/800/600" data-category="city" alt="Skyline">
-    <img src="https://picsum.photos/seed/street/800/600" data-category="city" alt="Street">
-    <img src="https://picsum.photos/seed/cat/800/600" data-category="animals" alt="Cat">
-    <img src="https://picsum.photos/seed/dog/800/600" data-category="animals" alt="Dog">
-    <img src="https://picsum.photos/seed/bird/800/600" data-category="animals" alt="Bird">
-  </div>
-
-  <!-- Lightbox -->
-  <div class="lightbox" id="lightbox">
-    <button class="btn close" id="closeBtn">✖</button>
-    <button class="btn prev" id="prevBtn">❮</button>
-    <img id="lightboxImg" src="" alt="">
-    <button class="btn next" id="nextBtn">❯</button>
-    <div class="counter" id="counter"></div>
-  </div>
+  <audio id="audio"></audio>
 
   <script>
-    const gallery = document.getElementById('gallery');
-    const images = Array.from(gallery.querySelectorAll('img'));
-    const lightbox = document.getElementById('lightbox');
-    const lightboxImg = document.getElementById('lightboxImg');
-    const counter = document.getElementById('counter');
+    // Edit this list to match your songs
+    const playlist = [
+      { title: 'Song One',   artist: 'Artist A', src: 'songs/song1.mp3' },
+      { title: 'Song Two',   artist: 'Artist B', src: 'songs/song2.mp3' },
+      { title: 'Song Three', artist: 'Artist C', src: 'songs/song3.mp3' }
+    ];
+
+    const audio = document.getElementById('audio');
+    const playBtn = document.getElementById('playBtn');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const progress = document.getElementById('progress');
+    const volume = document.getElementById('volume');
+    const muteBtn = document.getElementById('muteBtn');
+    const titleEl = document.getElementById('title');
+    const artistEl = document.getElementById('artist');
+    const cover = document.getElementById('cover');
+    const currentTimeEl = document.getElementById('currentTime');
+    const durationEl = document.getElementById('duration');
+    const playlistEl = document.getElementById('playlist');
+
     let currentIndex = 0;
-    let visibleImages = [...images];
+    let isPlaying = false;
 
-    // Filter images by category
-    document.querySelectorAll('.filters button').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelector('.filters .active').classList.remove('active');
-        btn.classList.add('active');
+    audio.volume = volume.value;
 
-        const filter = btn.dataset.filter;
-        images.forEach(img => {
-          img.classList.toggle('hidden', filter !== 'all' && img.dataset.category !== filter);
-        });
-        visibleImages = images.filter(img => !img.classList.contains('hidden'));
+    // Build playlist UI
+    playlist.forEach((song, i) => {
+      const li = document.createElement('li');
+      li.innerHTML = `${song.title}<small>${song.artist}</small>`;
+      li.addEventListener('click', () => loadSong(i, true));
+      playlistEl.appendChild(li);
+    });
+
+    function formatTime(sec) {
+      if (isNaN(sec)) return '0:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function loadSong(index, autoPlay = false) {
+      currentIndex = index;
+      const song = playlist[index];
+      audio.src = song.src;
+      titleEl.textContent = song.title;
+      artistEl.textContent = song.artist;
+      progress.value = 0;
+      currentTimeEl.textContent = '0:00';
+
+      document.querySelectorAll('.playlist li').forEach((li, i) => {
+        li.classList.toggle('active', i === index);
       });
-    });
 
-    // Open lightbox
-    images.forEach((img) => {
-      img.addEventListener('click', () => {
-        currentIndex = visibleImages.indexOf(img);
-        showImage();
-        lightbox.classList.add('open');
+      if (autoPlay) play();
+    }
+
+    function play() {
+      audio.play().then(() => {
+        isPlaying = true;
+        playBtn.textContent = '⏸';
+        cover.classList.add('spinning');
+      }).catch(() => {
+        // Usually means the file is missing or the browser blocked playback
+        titleEl.textContent = 'Could not play this song';
       });
+    }
+
+    function pause() {
+      audio.pause();
+      isPlaying = false;
+      playBtn.textContent = '▶';
+      cover.classList.remove('spinning');
+    }
+
+    function togglePlay() {
+      isPlaying ? pause() : play();
+    }
+
+    function nextSong() {
+      loadSong((currentIndex + 1) % playlist.length, true);
+    }
+
+    function prevSong() {
+      // If more than 3 seconds in, restart the song; otherwise go to previous
+      if (audio.currentTime > 3) {
+        audio.currentTime = 0;
+      } else {
+        loadSong((currentIndex - 1 + playlist.length) % playlist.length, true);
+      }
+    }
+
+    playBtn.addEventListener('click', togglePlay);
+    nextBtn.addEventListener('click', nextSong);
+    prevBtn.addEventListener('click', prevSong);
+
+    // Progress bar
+    audio.addEventListener('timeupdate', () => {
+      if (audio.duration) {
+        progress.value = (audio.currentTime / audio.duration) * 100;
+        currentTimeEl.textContent = formatTime(audio.currentTime);
+      }
     });
 
-    function showImage() {
-      lightboxImg.src = visibleImages[currentIndex].src;
-      lightboxImg.alt = visibleImages[currentIndex].alt;
-      counter.textContent = `${currentIndex + 1} / ${visibleImages.length}`;
-    }
-
-    function showNext() {
-      currentIndex = (currentIndex + 1) % visibleImages.length;
-      showImage();
-    }
-
-    function showPrev() {
-      currentIndex = (currentIndex - 1 + visibleImages.length) % visibleImages.length;
-      showImage();
-    }
-
-    function closeLightbox() {
-      lightbox.classList.remove('open');
-    }
-
-    document.getElementById('nextBtn').addEventListener('click', showNext);
-    document.getElementById('prevBtn').addEventListener('click', showPrev);
-    document.getElementById('closeBtn').addEventListener('click', closeLightbox);
-
-    // Close when clicking the dark background
-    lightbox.addEventListener('click', (e) => {
-      if (e.target === lightbox) closeLightbox();
+    progress.addEventListener('input', () => {
+      if (audio.duration) {
+        audio.currentTime = (progress.value / 100) * audio.duration;
+      }
     });
 
-    // Keyboard navigation
+    audio.addEventListener('loadedmetadata', () => {
+      durationEl.textContent = formatTime(audio.duration);
+    });
+
+    // Autoplay: go to next song when current one ends
+    audio.addEventListener('ended', nextSong);
+
+    // Volume control
+    volume.addEventListener('input', () => {
+      audio.volume = volume.value;
+      audio.muted = false;
+      muteBtn.textContent = volume.value == 0 ? '🔇' : '🔊';
+    });
+
+    muteBtn.addEventListener('click', () => {
+      audio.muted = !audio.muted;
+      muteBtn.textContent = audio.muted ? '🔇' : '🔊';
+    });
+
+    // Keyboard shortcuts
     document.addEventListener('keydown', (e) => {
-      if (!lightbox.classList.contains('open')) return;
-      if (e.key === 'ArrowRight') showNext();
-      if (e.key === 'ArrowLeft') showPrev();
-      if (e.key === 'Escape') closeLightbox();
+      if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+      if (e.code === 'ArrowRight') nextSong();
+      if (e.code === 'ArrowLeft') prevSong();
     });
+
+    // Load the first song without autoplay
+    loadSong(0);
   </script>
 </body>
 </html>
