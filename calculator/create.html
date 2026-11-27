@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, #1e3c72, #2a5298); font-family: Arial, sans-serif;
+    }
+    .calculator {
+      width: 320px; background: #1c1c1c; border-radius: 16px; padding: 20px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+    .display {
+      background: #000; color: #fff; border-radius: 10px; padding: 15px;
+      text-align: right; margin-bottom: 15px; min-height: 100px;
+    }
+    .expression { color: #888; font-size: 0.95rem; min-height: 1.2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .result { font-size: 2.4rem; word-break: break-all; }
+
+    .buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    button {
+      padding: 18px 0; font-size: 1.2rem; border: none; border-radius: 10px; cursor: pointer;
+      background: #3a3a3a; color: #fff; transition: transform 0.1s, background 0.2s;
+    }
+    button:hover { background: #505050; }
+    button:active { transform: scale(0.95); }
+    button.operator { background: #ff9500; }
+    button.operator:hover { background: #ffb340; }
+    button.function { background: #a5a5a5; color: #000; }
+    button.function:hover { background: #c4c4c4; }
+    button.equals { background: #34c759; }
+    button.equals:hover { background: #4cd964; }
+    button.wide { grid-column: span 2; }
+  </style>
+</head>
+<body>
+  <div class="calculator">
+    <div class="display">
+      <div class="expression" id="expression"></div>
+      <div class="result" id="result">0</div>
+    </div>
+
+    <div class="buttons">
+      <button class="function" data-action="clear">AC</button>
+      <button class="function" data-action="backspace">⌫</button>
+      <button class="function" data-action="percent">%</button>
+      <button class="operator" data-op="/">÷</button>
+
+      <button data-digit="7">7</button>
+      <button data-digit="8">8</button>
+      <button data-digit="9">9</button>
+      <button class="operator" data-op="*">×</button>
+
+      <button data-digit="4">4</button>
+      <button data-digit="5">5</button>
+      <button data-digit="6">6</button>
+      <button class="operator" data-op="-">−</button>
+
+      <button data-digit="1">1</button>
+      <button data-digit="2">2</button>
+      <button data-digit="3">3</button>
+      <button class="operator" data-op="+">+</button>
+
+      <button class="wide" data-digit="0">0</button>
+      <button data-action="decimal">.</button>
+      <button class="equals" data-action="equals">=</button>
+    </div>
+  </div>
+
+  <script>
+    const resultEl = document.getElementById('result');
+    const expressionEl = document.getElementById('expression');
+
+    let current = '0';        // number currently being typed
+    let previous = null;      // first operand
+    let operator = null;      // pending operator
+    let resetNext = false;    // true when the next digit should start a new number
+
+    function updateDisplay() {
+      resultEl.textContent = current;
+      expressionEl.textContent = previous !== null && operator
+        ? `${previous} ${operatorSymbol(operator)}`
+        : '';
+    }
+
+    function operatorSymbol(op) {
+      return { '+': '+', '-': '−', '*': '×', '/': '÷' }[op];
+    }
+
+    function inputDigit(digit) {
+      if (resetNext) {
+        current = digit;
+        resetNext = false;
+      } else {
+        current = current === '0' ? digit : current + digit;
+      }
+    }
+
+    function inputDecimal() {
+      if (resetNext) {
+        current = '0.';
+        resetNext = false;
+        return;
+      }
+      if (!current.includes('.')) current += '.';
+    }
+
+    function calculate(a, b, op) {
+      switch (op) {
+        case '+': return a + b;
+        case '-': return a - b;
+        case '*': return a * b;
+        case '/': return b === 0 ? NaN : a / b;
+      }
+    }
+
+    function formatNumber(num) {
+      if (!isFinite(num)) return 'Error';
+      return String(parseFloat(num.toPrecision(12)));
+    }
+
+    function handleOperator(op) {
+      if (operator && !resetNext) {
+        // Chain operations: 2 + 3 + ... evaluates the previous pair first
+        compute();
+      }
+      previous = parseFloat(current);
+      operator = op;
+      resetNext = true;
+      updateDisplay();
+    }
+
+    function compute() {
+      if (operator === null || previous === null) return;
+      const result = calculate(previous, parseFloat(current), operator);
+      current = formatNumber(result);
+      previous = null;
+      operator = null;
+      resetNext = true;
+    }
+
+    function clearAll() {
+      current = '0';
+      previous = null;
+      operator = null;
+      resetNext = false;
+    }
+
+    function backspace() {
+      if (resetNext) return;
+      current = current.length > 1 ? current.slice(0, -1) : '0';
+      if (current === '-') current = '0';
+    }
+
+    function percent() {
+      current = formatNumber(parseFloat(current) / 100);
+      resetNext = false;
+    }
+
+    // Button clicks
+    document.querySelector('.buttons').addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+
+      if (btn.dataset.digit !== undefined) inputDigit(btn.dataset.digit);
+      else if (btn.dataset.op) handleOperator(btn.dataset.op);
+      else if (btn.dataset.action) {
+        switch (btn.dataset.action) {
+          case 'clear': clearAll(); break;
+          case 'backspace': backspace(); break;
+          case 'percent': percent(); break;
+          case 'decimal': inputDecimal(); break;
+          case 'equals': compute(); break;
+        }
+      }
+      updateDisplay();
+    });
+
+    // Keyboard support
+    document.addEventListener('keydown', (e) => {
+      if (e.key >= '0' && e.key <= '9') inputDigit(e.key);
+      else if (e.key === '.') inputDecimal();
+      else if (['+', '-', '*', '/'].includes(e.key)) handleOperator(e.key);
+      else if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); compute(); }
+      else if (e.key === 'Backspace') backspace();
+      else if (e.key === 'Escape' || e.key.toLowerCase() === 'c') clearAll();
+      else if (e.key === '%') percent();
+      else return;
+      updateDisplay();
+    });
+  </script>
+</body>
+</html>
